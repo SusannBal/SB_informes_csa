@@ -5,6 +5,7 @@ import { prepararTutoria } from "../informes/tutoria";
 import { prepararArea } from "../informes/area";
 import { prepararTemas } from "../informes/temas";
 import { prepararNotaNecesaria } from "../informes/notaNecesaria";
+import { ESTRATEGIAS_AREA_EJEMPLO } from "../dominio/catalogos";
 
 const PLANTILLAS = {
   tutoria: { archivo: "tutoria.docx", base: "Informe_Tutoria" },
@@ -25,7 +26,7 @@ function contexto(modo, cursos, trimestre, manual) {
       return prepararArea(cursos, trimestre, {
         profesor: manual.profesor,
         detalles: manual.detalles,
-        estrategias: manual.estrategiasArea,
+        estrategias: manual.estrategiasArea ?? ESTRATEGIAS_AREA_EJEMPLO,
       });
     case "temas":
       return prepararTemas(cursos, trimestre, {

@@ -1,7 +1,7 @@
 import { GRADOS_POR_DEFECTO } from "../informes/temas";
 import { notaDe, NOTA_MINIMA } from "../dominio/reglas";
 import { compararCursos } from "../dominio/areas";
-import { DIFICULTADES_FRECUENTES } from "../dominio/catalogos";
+import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_AREA_EJEMPLO } from "../dominio/catalogos";
 
 /**
  * Paso 4: lo único que no está en las notas.
@@ -24,8 +24,8 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
   const quitar = (campo, porDefecto, indice) =>
     set(campo, lista(campo, porDefecto).filter((_, i) => i !== indice));
 
-  const parejas = (campo, etiquetas) => {
-    const filas = lista(campo, [{ dificultad: "", estrategia: "" }]);
+  const parejas = (campo, etiquetas, ejemplo) => {
+    const filas = lista(campo, ejemplo || [{ dificultad: "", estrategia: "" }]);
     return (
       <>
         <table className="tabla-manual">
@@ -169,7 +169,7 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
 
           <section className="bloque">
             <h3>Estrategias de superación de dificultades del área</h3>
-            {parejas("estrategiasArea", ["Dificultad", "Estrategia innovadora"])}
+            {parejas("estrategiasArea", ["Dificultad", "Estrategia innovadora"], ESTRATEGIAS_AREA_EJEMPLO)}
           </section>
         </>
       )}
