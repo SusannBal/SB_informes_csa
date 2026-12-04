@@ -91,7 +91,10 @@ function localizarFilasDeEstudiante(filas, minCeldas) {
     const nro = mNro ? parseInt(mNro[1], 10) : null;
     if (nro === null || !Number.isInteger(nro) || nro < 1 || nro > 99) return;
     const numericas = celdas.slice(1).filter(c => RE_NUM.test(c.texto)).length;
-    if (numericas < minCeldas) return;
+    // Un estudiante sin notas (retirado, ingreso tardío) trae pocas cifras o
+    // ninguna; si lo que sigue al número es un nombre, igual es una fila suya.
+    const traeNombre = minCeldas <= 8 && !!celdas[1] && /^[A-ZÑ¿]{2,}/.test(celdas[1].texto);
+    if (numericas < minCeldas && !traeNombre) return;
     candidatas.push({ i, fila, celdas, nro });
   });
 
@@ -117,6 +120,7 @@ function inicioDeNumeros(celdas) {
   // REPROBADO...) después del último número: se ignora al buscar la corrida.
   let fin = celdas.length;
   while (fin > 1 && !RE_NUM.test(celdas[fin - 1].texto)) fin--;
+  if (fin <= 1) return celdas.length; // sin ninguna cifra: todo es nombre
   let k = fin;
   while (k > 1 && RE_NUM.test(celdas[k - 1].texto)) k--;
   return k;
