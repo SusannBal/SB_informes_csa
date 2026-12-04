@@ -152,9 +152,10 @@ function reponerDescartados(planos, crudos) {
 
 function decodificar(codigo, fuente) {
   if (!fuente) {
-    // PDF con fuentes normales (no Type 3): la Ñ no trae mapa Unicode y pdf.js
-    // la entrega como U+FFFD. En estos listados de nombres es lo que falta.
-    return codigo === 0xFFFD ? "Ñ" : String.fromCharCode(codigo);
+    // PDF con fuentes normales: el sistema de origen perdió las letras con
+    // tilde y la Ñ (el PDF dibuja un "�"). Se marca como desconocido y el
+    // parser intenta reponerlo por contexto.
+    return codigo === 0xFFFD ? "¿" : String.fromCharCode(codigo);
   }
   const huella = fuente.codigoAHuella.get(codigo);
   if (!huella) return "¿";

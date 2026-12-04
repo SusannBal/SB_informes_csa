@@ -86,7 +86,8 @@ function localizarFilasDeEstudiante(filas, minCeldas) {
   filas.forEach((fila, i) => {
     const celdas = celdasPorEspacios(fila.chars);
     if (!celdas.length) return;
-    const nro = aNumero(celdas[0].texto);
+    const mNro = /^(\d{1,2})(?:$|(?=[A-ZÑ¿]))/.exec(celdas[0].texto);
+    const nro = mNro ? parseInt(mNro[1], 10) : null;
     if (nro === null || !Number.isInteger(nro) || nro < 1 || nro > 99) return;
     const numericas = celdas.slice(1).filter(c => RE_NUM.test(c.texto)).length;
     if (numericas < minCeldas) return;
@@ -152,6 +153,79 @@ function nombreDeFila(filas, indice, celdas, fila, columnas) {
   if (antes && esLineaDeNombre(antes)) partes.push(textoDe(antes).trim());
   if (despues && esLineaDeNombre(despues)) partes.push(textoDe(despues).trim());
   return partes.join(" ").replace(/\s+/g, " ").trim();
+}
+
+
+/**
+ * El PDF perdió las letras con tilde y la Ñ y dibuja "¿" en su lugar. Se
+ * reponen sólo los casos que el español hace casi inequívocos; lo demás queda
+ * con "¿" para que se corrija a mano en el paso de revisión.
+ */
+export function repararNombre(nombre) {
+  if (!nombre.includes("¿")) return nombre;
+  return nombre.split(" ").map(w => {
+    if (!w.includes("¿")) return w;
+    return w
+      .replace(/^JES¿S$/, "JESÚS")
+      .replace(/^JOS¿$/, "JOSÉ")
+      .replace(/([AEIOU])¿(EZ)$/, "$1Ñ$2")
+      .replace(/T¿N$/, "TÍN")
+      .replace(/¿N$/, "ÓN")
+      .replace(/([BCDFGHJKLMNPQRSTVWXYZ])¿(A|O|AS|OS)$/, "$1Í$2")
+      .replace(/([AEIOU])¿(A|O|AS|OS)$/, "$1Ñ$2");
+  }).join(" ");
+}
+
+/**
+ * Formato anual: el nombre de cada estudiante se parte en hasta tres líneas
+ * (apellidos arriba, la fila de notas, nombres abajo) y a veces parte del
+ * nombre ya viene en la propia fila. Entre dos filas puede haber una sola línea
+ * suelta: es del de abajo si el de arriba ya tiene lo suyo completo.
+ */
+function nombresAnuales(filas, filasEst, columnas) {
+  const lineas = i => (esLineaDeNombre(filas[i]) ? textoDe(filas[i]).trim() : null);
+  const arriba = filasEst.map(() => []);
+  const abajo = filasEst.map(() => []);
+
+  const inicio = filasEst[0].i;
+  for (let j = inicio - 1; j >= 0 && lineas(j) !== null; j--) arriba[0].unshift(lineas(j));
+
+  for (let k = 0; k < filasEst.length; k++) {
+    const desde = filasEst[k].i + 1;
+    const hasta = k + 1 < filasEst.length ? filasEst[k + 1].i : filas.length;
+    const hueco = [];
+    for (let j = desde; j < hasta; j++) hueco.push(j);
+    const enteroDeNombres = hueco.length > 0 && hueco.every(j => lineas(j) !== null);
+    if (k + 1 >= filasEst.length) {
+      for (const j of hueco) { if (lineas(j) === null) break; abajo[k].push(lineas(j)); }
+      continue;
+    }
+    if (enteroDeNombres) {
+      if (hueco.length === 1) {
+        // ¿tiene ya su línea de arriba y le falta la de abajo?
+        const abierto = arriba[k].length > 0 && abajo[k].length === 0;
+        (abierto ? abajo[k] : arriba[k + 1]).push(lineas(hueco[0]));
+      } else {
+        const mitad = Math.floor(hueco.length / 2);
+        hueco.forEach((j, n) => (n < mitad ? abajo[k] : arriba[k + 1]).push(lineas(j)));
+      }
+    } else {
+      for (const j of hueco) { if (lineas(j) === null) break; abajo[k].push(lineas(j)); }
+      for (let j = hasta - 1; j >= desde && lineas(j) !== null; j--) arriba[k + 1].unshift(lineas(j));
+    }
+  }
+
+  const limite = columnas[0] - 12;
+  return filasEst.map((est, k) => {
+    const letras = [];
+    for (const ch of est.fila.chars) {
+      if (/[0-9.]/.test(ch.c) && ch.x >= limite) break;
+      letras.push(ch.c);
+    }
+    const propio = letras.join("").replace(/^\s*\d+\s*/, "").replace(/\s+/g, " ").trim();
+    const partes = [...arriba[k], ...(/[A-ZÑ¿]{3}/.test(propio) ? [propio] : []), ...abajo[k]];
+    return partes.join(" ").replace(/\s+/g, " ").trim();
+  });
 }
 
 function numeroDeTrimestreDelTexto(texto) {
@@ -227,14 +301,17 @@ export function analizarCentralizador(filas, opciones = {}) {
   // ---- estudiantes --------------------------------------------------------
   const estudiantes = [];
   let filasConError = 0;
+  const nombresDelAnual = tipo === "anual" ? nombresAnuales(filas, filasEst, columnas) : null;
 
-  for (const est of filasEst) {
+  for (const [orden, est] of filasEst.entries()) {
     const celdas = columnas
       ? celdasPorColumnas(est.fila.chars, columnas)
       : celdasNumericas(est.celdas);
     const valores = celdas.map(c => aNumero(c.texto));
     const valor = i => (i < valores.length ? valores[i] : null);
-    const nombre = nombreDeFila(filas, est.i, est.celdas, est.fila, columnas);
+    const nombre = repararNombre(nombresDelAnual
+      ? nombresDelAnual[orden]
+      : nombreDeFila(filas, est.i, est.celdas, est.fila, columnas));
 
     const notas = {};
     let cuadra = true;
