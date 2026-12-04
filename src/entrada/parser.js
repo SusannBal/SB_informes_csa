@@ -24,8 +24,9 @@ function celdasPorEspacios(chars) {
   let act = null;
   for (const ch of chars) {
     if (ch.c === " ") { act = null; continue; }
-    if (!act) { act = { texto: "", x: ch.x }; out.push(act); }
+    if (!act) { act = { texto: "", x: ch.x, xFin: ch.x }; out.push(act); }
     act.texto += ch.c;
+    act.xFin = ch.x;
   }
   return out;
 }
@@ -119,6 +120,37 @@ function inicioDeNumeros(celdas) {
   let k = fin;
   while (k > 1 && RE_NUM.test(celdas[k - 1].texto)) k--;
   return k;
+}
+
+/**
+ * Centros de las columnas del centralizador de área (3 trimestres x 5 + PROM),
+ * medidos en las filas que traen las 16 cifras. Sirven para ubicar cada cifra
+ * en su columna cuando una fila trae celdas vacías: sin esto las cifras que
+ * siguen se correrían de lugar.
+ */
+const COLUMNAS_AREA = 16;
+const centro = c => (c.x + (c.xFin ?? c.x)) / 2;
+
+function columnasDeArea(filasEst) {
+  const completas = filasEst
+    .map(e => celdasNumericas(e.celdas))
+    .filter(c => c.length === COLUMNAS_AREA);
+  if (completas.length < 3) return null;
+  const mediana = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  return Array.from({ length: COLUMNAS_AREA }, (_, k) => mediana(completas.map(c => centro(c[k]))));
+}
+
+/** Pone cada cifra en la columna más cercana; las columnas sin cifra quedan vacías. */
+function celdasEnColumnas(numericas, centros) {
+  const out = centros.map(x => ({ texto: "", x }));
+  for (const c of numericas) {
+    let mejor = 0;
+    centros.forEach((x, k) => {
+      if (Math.abs(x - centro(c)) < Math.abs(centros[mejor] - centro(c))) mejor = k;
+    });
+    out[mejor] = { ...c };
+  }
+  return out;
 }
 
 /** Celdas numéricas de la fila, sin la palabra final ni el nombre. */
@@ -301,12 +333,15 @@ export function analizarCentralizador(filas, opciones = {}) {
   // ---- estudiantes --------------------------------------------------------
   const estudiantes = [];
   let filasConError = 0;
+  const centrosArea = tipo === "area" ? columnasDeArea(filasEst) : null;
   const nombresDelAnual = tipo === "anual" ? nombresAnuales(filas, filasEst, columnas) : null;
 
   for (const [orden, est] of filasEst.entries()) {
     const celdas = columnas
       ? celdasPorColumnas(est.fila.chars, columnas)
-      : celdasNumericas(est.celdas);
+      : centrosArea
+        ? celdasEnColumnas(celdasNumericas(est.celdas), centrosArea)
+        : celdasNumericas(est.celdas);
     const valores = celdas.map(c => aNumero(c.texto));
     const valor = i => (i < valores.length ? valores[i] : null);
     const nombre = repararNombre(nombresDelAnual
@@ -321,6 +356,8 @@ export function analizarCentralizador(filas, opciones = {}) {
         const t1 = valor(a * 4), t2 = valor(a * 4 + 1), t3 = valor(a * 4 + 2);
         const pa = valor(a * 4 + 3);
         notas[codigo] = { t1, t2, t3 };
+        // Un trimestre vacío cuenta como 0 en el promedio anual (así lo calcula
+        // remdiz), pero la celda se deja vacía: no se inventa ninguna nota.
         if (pa !== null) {
           const esperado = Math.round(((t1 ?? 0) + (t2 ?? 0) + (t3 ?? 0)) / 3);
           if (Math.abs(esperado - pa) > 1) cuadra = false;

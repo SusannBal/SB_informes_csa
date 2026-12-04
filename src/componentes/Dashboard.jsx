@@ -15,6 +15,11 @@ const INFORMES = [
     texto: "Temas programados y avanzados por grado, más aprobados y reprobados de cada curso cargado.",
   },
   {
+    id: "sie",
+    titulo: "Notas para el SIE",
+    texto: "Las notas del trimestre de tu curso en un archivo JSON, más el texto para que Claude Desktop las cargue en el SIE.",
+  },
+  {
     id: "nota",
     titulo: "Nota necesaria para aprobar",
     texto: "Cuánto necesita cada aplazado en lo que queda del año. Sólo 1er y 2do trimestre.",

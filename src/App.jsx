@@ -5,6 +5,7 @@ import PasoRevisar from "./componentes/PasoRevisar";
 import PasoValidar from "./componentes/PasoValidar";
 import PasoManual from "./componentes/PasoManual";
 import PasoDescargar from "./componentes/PasoDescargar";
+import PasoSie from "./componentes/PasoSie";
 import { useDatosManuales } from "./hooks/useDatosManuales";
 import "./App.css";
 
@@ -24,6 +25,11 @@ const INFORMES = {
     titulo: "Informe de área",
     varios: true,
     pasos: ["Cargar", "Revisar", "Validar", "Datos manuales", "Descargar"],
+  },
+  sie: {
+    titulo: "Notas para el SIE",
+    varios: false,
+    pasos: ["Cargar", "Revisar", "Validar", "Notas SIE"],
   },
   temas: {
     titulo: "Porcentaje de temas avanzados",
@@ -126,7 +132,11 @@ export default function App() {
                 />
               )}
 
-              {paso === config.pasos.length - 1 && (
+              {paso === config.pasos.length - 1 && informe === "sie" && (
+                <PasoSie curso={cursos[0]} trimestre={trimestre} retroceder={retroceder} />
+              )}
+
+              {paso === config.pasos.length - 1 && informe !== "sie" && (
                 <PasoDescargar
                   modo={informe}
                   cursos={cursos}
