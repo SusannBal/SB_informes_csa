@@ -73,3 +73,23 @@ export const ESTRATEGIAS_POR_DIFICULTAD = {
     "Actividades diferenciadas según el nivel de cada estudiante.",
   ],
 };
+
+/** Valores ético-morales para elegir en "estudiantes destacados por valores". */
+export const VALORES_FRECUENTES = [
+  "RESPONSABILIDAD",
+  "LIDERAZGO",
+  "RESPETO",
+  "SOLIDARIDAD",
+  "HONESTIDAD",
+  "COMPAÑERISMO",
+  "PERSEVERANCIA",
+  "ESFUERZO",
+  "DISCIPLINA",
+  "PUNTUALIDAD",
+  "COLABORACIÓN",
+  "EMPATÍA",
+  "GENEROSIDAD",
+  "TOLERANCIA",
+  "HUMILDAD",
+  "GRATITUD",
+];

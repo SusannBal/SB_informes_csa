@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { GRADOS_POR_DEFECTO } from "../informes/temas";
 import { notaDe, NOTA_MINIMA } from "../dominio/reglas";
 import { compararCursos } from "../dominio/areas";
-import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_POR_DIFICULTAD } from "../dominio/catalogos";
+import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_POR_DIFICULTAD, VALORES_FRECUENTES } from "../dominio/catalogos";
 
 /**
  * Las dificultades elegidas en la nómina del área tienen que aparecer en la
@@ -168,7 +168,21 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
                               onChange={e => cambiarEnLista("valores", filas, i, "nombre", e.target.value)} />
                           </td>
                           <td>
-                            <input value={f.valor || ""} placeholder="RESPONSABILIDAD / LIDERAZGO"
+                            <select value="" onChange={e => {
+                              const v = e.target.value;
+                              if (v === "__quitar") cambiarEnLista("valores", filas, i, "valor", "");
+                              else if (v) {
+                                // se pueden sumar varios: RESPONSABILIDAD / LIDERAZGO
+                                const actuales = (f.valor || "").split("/").map(x => x.trim()).filter(Boolean);
+                                if (!actuales.includes(v)) actuales.push(v);
+                                cambiarEnLista("valores", filas, i, "valor", actuales.join(" / "));
+                              }
+                            }}>
+                              <option value="">Elegí un valor…</option>
+                              {VALORES_FRECUENTES.map(v => <option key={v} value={v}>{v}</option>)}
+                              {f.valor && <option value="__quitar">↩ Quitar la elección (dejar vacío)</option>}
+                            </select>
+                            <input value={f.valor || ""} placeholder="O escribí el valor acá"
                               onChange={e => cambiarEnLista("valores", filas, i, "valor", e.target.value)} />
                           </td>
                           <td><button className="btn-quitar" onClick={() => quitar("valores", filas, i)}>quitar</button></td>
@@ -190,7 +204,7 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
 
           <section className="bloque">
             <h3>Dificultades del curso y estrategias</h3>
-            {parejas("estrategiasTutoria", ["Dificultad del curso", "Estrategia innovadora"])}
+            {parejas("estrategiasTutoria", ["Dificultad del curso", "Estrategia innovadora"], true)}
           </section>
         </>
       )}
