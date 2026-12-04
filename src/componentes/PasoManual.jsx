@@ -1,7 +1,28 @@
+import { useEffect } from "react";
 import { GRADOS_POR_DEFECTO } from "../informes/temas";
 import { notaDe, NOTA_MINIMA } from "../dominio/reglas";
 import { compararCursos } from "../dominio/areas";
 import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_POR_DIFICULTAD } from "../dominio/catalogos";
+
+/**
+ * Las dificultades elegidas en la nómina del área tienen que aparecer en la
+ * tabla de estrategias, cada una con sus soluciones. Agrega las que faltan;
+ * no toca ni borra lo que la profesora ya escribió o quitó a mano.
+ */
+function conEstrategiasDeLasDificultades(detalles, filas) {
+  const norm = t => (t || "").trim().toLowerCase();
+  const actuales = filas.filter(f => norm(f.dificultad) || norm(f.estrategia));
+  const yaEstan = new Set(actuales.map(f => norm(f.dificultad)));
+  const nuevas = [];
+  for (const d of Object.values(detalles || {})) {
+    const dificultad = (d || "").trim();
+    const sugeridas = ESTRATEGIAS_POR_DIFICULTAD[dificultad];
+    if (!sugeridas || yaEstan.has(norm(dificultad))) continue;
+    yaEstan.add(norm(dificultad));
+    nuevas.push({ dificultad, estrategia: sugeridas.join("\n") });
+  }
+  return nuevas.length ? [...actuales, ...nuevas] : null;
+}
 
 /**
  * Paso 4: lo único que no está en las notas.
@@ -11,6 +32,30 @@ import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_POR_DIFICULTAD } from "../dominio/
  */
 export default function PasoManual({ modo, cursos, trimestre, manual, setManual, avanzar, retroceder }) {
   const set = (campo, valor) => setManual({ ...manual, [campo]: valor });
+
+  // Cambia la dificultad de un estudiante y, si es una de la lista, deja su
+  // fila de soluciones en la tabla de estrategias.
+  const cambiarDetalle = (clave, texto) => {
+    const detalles = { ...(manual.detalles || {}), [clave]: texto };
+    // Volver atrás: si la fila de soluciones de una dificultad la puso el
+    // sistema, sigue sin tocar y ya nadie la usa, se retira.
+    const usadas = new Set(Object.values(detalles).map(d => (d || "").trim()));
+    const base = (manual.estrategiasArea ?? []).filter(f => {
+      const auto = ESTRATEGIAS_POR_DIFICULTAD[(f.dificultad || "").trim()];
+      const intacta = auto && (f.estrategia || "") === auto.join("\n");
+      return !(intacta && !usadas.has((f.dificultad || "").trim()));
+    });
+    const filas = conEstrategiasDeLasDificultades(detalles, base) ?? base;
+    setManual({ ...manual, detalles, estrategiasArea: filas });
+  };
+
+  // Al entrar: las dificultades que ya se habían elegido también cuentan.
+  useEffect(() => {
+    if (modo !== "area") return;
+    const filas = conEstrategiasDeLasDificultades(manual.detalles, manual.estrategiasArea ?? []);
+    if (filas) setManual({ ...manual, estrategiasArea: filas });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const lista = (campo, porDefecto) => manual[campo] ?? porDefecto;
 
@@ -47,11 +92,15 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
               <tr key={i}>
                 <td>
                   {conSugerencias && (
-                    <select value="" onChange={e => {
-                      if (e.target.value) cambiarEnLista(campo, filas, i, "dificultad", e.target.value);
-                    }}>
+                    <select
+                      value={DIFICULTADES_FRECUENTES.includes(f.dificultad) ? f.dificultad : ""}
+                      onChange={e => {
+                        if (e.target.value === "__quitar") cambiarEnLista(campo, filas, i, "dificultad", "");
+                        else if (e.target.value) cambiarEnLista(campo, filas, i, "dificultad", e.target.value);
+                      }}>
                       <option value="">Elegí una dificultad frecuente…</option>
                       {DIFICULTADES_FRECUENTES.map(d => <option key={d} value={d}>{d}</option>)}
+                      {f.dificultad && <option value="__quitar">↩ Quitar la elección (dejar vacío)</option>}
                     </select>
                   )}
                   <textarea rows={2} value={f.dificultad || ""}
@@ -61,10 +110,12 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
                 <td>
                   {conSugerencias && (
                     <select value="" onChange={e => {
-                      if (e.target.value) cambiarEnLista(campo, filas, i, "estrategia", e.target.value);
+                      if (e.target.value === "__quitar") cambiarEnLista(campo, filas, i, "estrategia", "");
+                      else if (e.target.value) cambiarEnLista(campo, filas, i, "estrategia", e.target.value);
                     }}>
-                      <option value="">Elegí una estrategia…</option>
+                      <option value="">Elegí otra estrategia…</option>
                       {opcionesDeEstrategia(f.dificultad)}
+                      {f.estrategia && <option value="__quitar">↩ Quitar la estrategia (dejar vacío)</option>}
                     </select>
                   )}
                   <textarea rows={2} value={f.estrategia || ""}
@@ -180,18 +231,19 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
                           <td>
                             <select
                               className="ancho-total"
-                              value=""
+                              value={DIFICULTADES_FRECUENTES.includes(detalles[clave]) ? detalles[clave] : ""}
                               onChange={e => {
-                                if (!e.target.value) return;
-                                set("detalles", { ...detalles, [clave]: e.target.value });
+                                if (e.target.value === "__quitar") cambiarDetalle(clave, "");
+                                else if (e.target.value) cambiarDetalle(clave, e.target.value);
                               }}
                             >
                               <option value="">Elegí una dificultad frecuente…</option>
                               {DIFICULTADES_FRECUENTES.map(d => <option key={d} value={d}>{d}</option>)}
+                              {detalles[clave] && <option value="__quitar">↩ Quitar la elección (dejar vacío)</option>}
                             </select>
                             <textarea rows={2} value={detalles[clave] || ""}
                               placeholder="O escribí la dificultad acá"
-                              onChange={e => set("detalles", { ...detalles, [clave]: e.target.value })} />
+                              onChange={e => cambiarDetalle(clave, e.target.value)} />
                           </td>
                         </tr>
                       );
