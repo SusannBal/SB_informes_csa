@@ -1,7 +1,7 @@
 import { GRADOS_POR_DEFECTO } from "../informes/temas";
 import { notaDe, NOTA_MINIMA } from "../dominio/reglas";
 import { compararCursos } from "../dominio/areas";
-import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_AREA_EJEMPLO } from "../dominio/catalogos";
+import { DIFICULTADES_FRECUENTES, ESTRATEGIAS_POR_DIFICULTAD } from "../dominio/catalogos";
 
 /**
  * Paso 4: lo único que no está en las notas.
@@ -24,8 +24,20 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
   const quitar = (campo, porDefecto, indice) =>
     set(campo, lista(campo, porDefecto).filter((_, i) => i !== indice));
 
-  const parejas = (campo, etiquetas, ejemplo) => {
-    const filas = lista(campo, ejemplo || [{ dificultad: "", estrategia: "" }]);
+  // conSugerencias: listas para elegir dificultad y estrategia (sin llenar nada).
+  // Si la dificultad es una de la lista, se ofrecen sus estrategias; si no, todas.
+  const opcionesDeEstrategia = (dificultad) => {
+    const propias = ESTRATEGIAS_POR_DIFICULTAD[(dificultad || "").trim()];
+    if (propias) return propias.map(t => <option key={t} value={t}>{t}</option>);
+    return Object.entries(ESTRATEGIAS_POR_DIFICULTAD).map(([d, lista]) => (
+      <optgroup key={d} label={d}>
+        {lista.map(t => <option key={t} value={t}>{t}</option>)}
+      </optgroup>
+    ));
+  };
+
+  const parejas = (campo, etiquetas, conSugerencias = false) => {
+    const filas = lista(campo, [{ dificultad: "", estrategia: "" }]);
     return (
       <>
         <table className="tabla-manual">
@@ -33,10 +45,32 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
           <tbody>
             {filas.map((f, i) => (
               <tr key={i}>
-                <td><textarea rows={2} value={f.dificultad || ""}
-                  onChange={e => cambiarEnLista(campo, filas, i, "dificultad", e.target.value)} /></td>
-                <td><textarea rows={2} value={f.estrategia || ""}
-                  onChange={e => cambiarEnLista(campo, filas, i, "estrategia", e.target.value)} /></td>
+                <td>
+                  {conSugerencias && (
+                    <select value="" onChange={e => {
+                      if (e.target.value) cambiarEnLista(campo, filas, i, "dificultad", e.target.value);
+                    }}>
+                      <option value="">Elegí una dificultad frecuente…</option>
+                      {DIFICULTADES_FRECUENTES.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  )}
+                  <textarea rows={2} value={f.dificultad || ""}
+                    placeholder={conSugerencias ? "O escribí la dificultad acá" : undefined}
+                    onChange={e => cambiarEnLista(campo, filas, i, "dificultad", e.target.value)} />
+                </td>
+                <td>
+                  {conSugerencias && (
+                    <select value="" onChange={e => {
+                      if (e.target.value) cambiarEnLista(campo, filas, i, "estrategia", e.target.value);
+                    }}>
+                      <option value="">Elegí una estrategia…</option>
+                      {opcionesDeEstrategia(f.dificultad)}
+                    </select>
+                  )}
+                  <textarea rows={2} value={f.estrategia || ""}
+                    placeholder={conSugerencias ? "O escribí la estrategia acá" : undefined}
+                    onChange={e => cambiarEnLista(campo, filas, i, "estrategia", e.target.value)} />
+                </td>
                 <td><button className="btn-quitar" onClick={() => quitar(campo, filas, i)}>quitar</button></td>
               </tr>
             ))}
@@ -169,7 +203,7 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
 
           <section className="bloque">
             <h3>Estrategias de superación de dificultades del área</h3>
-            {parejas("estrategiasArea", ["Dificultad", "Estrategia innovadora"], ESTRATEGIAS_AREA_EJEMPLO)}
+            {parejas("estrategiasArea", ["Dificultad", "Estrategia innovadora"], true)}
           </section>
         </>
       )}
