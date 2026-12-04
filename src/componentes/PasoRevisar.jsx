@@ -63,6 +63,10 @@ export default function PasoRevisar({ archivos, trimestre, actualizarCurso, avan
         del {trimestre}º trimestre.
       </p>
 
+      {archivos
+        .flatMap(a => (a.datos.avisos || []).map(t => `${a.nombre}: ${t}`))
+        .map((t, i) => <div key={i} className="warning-alert">{t}</div>)}
+
       {archivos.map((a, indice) => {
         const datos = a.datos;
         const desplegado = abierto === indice;

@@ -111,7 +111,11 @@ function localizarFilasDeEstudiante(filas, minCeldas) {
     }
     if (corrida.length > mejor.length) mejor = corrida;
   }
-  return mejor.length ? mejor : candidatas;
+  const elegidas = mejor.length ? mejor : candidatas;
+  const usadas = new Set(elegidas.map(e => e.i));
+  // Filas que parecen de estudiante pero no entraron en la numeración seguida.
+  const descartadas = candidatas.filter(c => !usadas.has(c.i)).map(c => c.nro);
+  return { elegidas, descartadas };
 }
 
 /** Índice donde arranca la corrida final de celdas numéricas. */
@@ -280,7 +284,8 @@ export function analizarCentralizador(filas, opciones = {}) {
   const avisos = [];
   const enc = localizarEncabezados(filas);
   const tipo = enc.filaTrimestres ? "anual" : enc.filaAreas ? "trimestral" : "area";
-  const filasEst = localizarFilasDeEstudiante(filas, tipo === "anual" ? 24 : 8);
+  const { elegidas: filasEst, descartadas } =
+    localizarFilasDeEstudiante(filas, tipo === "anual" ? 24 : 8);
 
   if (filasEst.length === 0) {
     throw new Error("No se reconoció ninguna fila de estudiantes. ¿Es un centralizador de remdiz?");
@@ -337,6 +342,7 @@ export function analizarCentralizador(filas, opciones = {}) {
   // ---- estudiantes --------------------------------------------------------
   const estudiantes = [];
   let filasConError = 0;
+  const cifrasPorFila = [];
   const centrosArea = tipo === "area" ? columnasDeArea(filasEst) : null;
   const nombresDelAnual = tipo === "anual" ? nombresAnuales(filas, filasEst, columnas) : null;
 
@@ -393,6 +399,12 @@ export function analizarCentralizador(filas, opciones = {}) {
       }
     }
 
+    // Fila con menos cifras que columnas: puede ser un estudiante sin notas en
+    // algún trimestre, o una cifra que no se pudo leer. Se avisa en ambos casos.
+    if (columnas || centrosArea) {
+      cifrasPorFila.push({ nro: est.nro, cifras: valores.filter(v => v !== null).length });
+    }
+
     if (!cuadra) filasConError++;
     estudiantes.push({ nro: est.nro, nombre: nombre || `(sin nombre) ${est.nro}`, notas });
   }
@@ -400,6 +412,63 @@ export function analizarCentralizador(filas, opciones = {}) {
   const trimestresConDatos = [1, 2, 3].filter(t =>
     estudiantes.some(e => Object.values(e.notas).some(n => n[`t${t}`] !== null))
   );
+
+  // ---- avisos de lectura: nada de esto cambia los datos --------------------
+  if (descartadas.length) {
+    avisos.push(
+      `Se leyeron ${estudiantes.length} estudiantes (Nº 1 al ${estudiantes.length}), pero el PDF ` +
+      `trae filas con Nº ${descartadas.slice(0, 15).join(", ")}${descartadas.length > 15 ? "…" : ""} ` +
+      `que no entraron en la lista. Compará la cantidad con el PDF antes de seguir.`
+    );
+  }
+
+  // Trimestres que corresponden a este tipo de centralizador.
+  const trimestresDelArchivo = tipo === "trimestral"
+    ? [trimestreDeclarado || opciones.trimestre || 2]
+    : [1, 2, 3];
+  const celdasVacias = new Map(); // "MAT T3" -> [nro, ...]
+  const porEstudiante = new Map(); // nro -> ["MAT T3", ...]
+  for (const e of estudiantes) {
+    for (const codigo of areas) {
+      for (const t of trimestresDelArchivo) {
+        if (e.notas[codigo]?.[`t${t}`] !== null) continue;
+        const etiqueta = areas.length > 1 ? `${codigo} T${t}` : `T${t}`;
+        if (!celdasVacias.has(etiqueta)) celdasVacias.set(etiqueta, []);
+        celdasVacias.get(etiqueta).push(e.nro);
+        if (!porEstudiante.has(e.nro)) porEstudiante.set(e.nro, []);
+        porEstudiante.get(e.nro).push(etiqueta);
+      }
+    }
+  }
+  if (celdasVacias.size) {
+    const total = [...celdasVacias.values()].reduce((n, l) => n + l.length, 0);
+    const columnasVacias = [...celdasVacias].filter(([, l]) => l.length === estudiantes.length).map(([k]) => k);
+    const sueltas = [...porEstudiante]
+      .map(([nro, l]) => [nro, l.filter(k => !columnasVacias.includes(k))])
+      .filter(([, l]) => l.length);
+    const partes = [`${total} nota(s) vacía(s) en el PDF: se dejan vacías, no se completan.`];
+    if (columnasVacias.length) partes.push(`Sin ninguna nota en todo el curso: ${columnasVacias.join(", ")}.`);
+    if (sueltas.length) {
+      partes.push(
+        "Estudiantes con celdas vacías: " +
+        sueltas.slice(0, 12).map(([nro, l]) => `Nº ${nro} (${l.join(", ")})`).join("; ") +
+        (sueltas.length > 12 ? `; y ${sueltas.length - 12} más.` : ".")
+      );
+    }
+    avisos.push(partes.join(" "));
+  }
+
+  // Se compara contra la fila más completa: una columna vacía en todo el curso
+  // (por ejemplo, un área sin notas todavía) no hace sospechosa a ninguna fila.
+  const maxCifras = Math.max(0, ...cifrasPorFila.map(f => f.cifras));
+  const pocasCifras = cifrasPorFila.filter(f => f.cifras < maxCifras).map(f => f.nro);
+  if (pocasCifras.length) {
+    avisos.push(
+      `${pocasCifras.length} fila(s) traen menos cifras que las demás (Nº ` +
+      `${pocasCifras.slice(0, 15).join(", ")}${pocasCifras.length > 15 ? "…" : ""}). ` +
+      `Puede ser que el estudiante no tenga esas notas; si no, revisalas contra el PDF.`
+    );
+  }
 
   if (filasConError > 0) {
     avisos.push(
