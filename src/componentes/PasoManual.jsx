@@ -19,7 +19,7 @@ function conEstrategiasDeLasDificultades(detalles, filas) {
     const sugeridas = ESTRATEGIAS_POR_DIFICULTAD[dificultad];
     if (!sugeridas || yaEstan.has(norm(dificultad))) continue;
     yaEstan.add(norm(dificultad));
-    nuevas.push({ dificultad, estrategia: sugeridas.join("\n") });
+    nuevas.push({ dificultad, estrategia: sugeridas[0] });
   }
   return nuevas.length ? [...actuales, ...nuevas] : null;
 }
@@ -42,7 +42,7 @@ export default function PasoManual({ modo, cursos, trimestre, manual, setManual,
     const usadas = new Set(Object.values(detalles).map(d => (d || "").trim()));
     const base = (manual.estrategiasArea ?? []).filter(f => {
       const auto = ESTRATEGIAS_POR_DIFICULTAD[(f.dificultad || "").trim()];
-      const intacta = auto && (f.estrategia || "") === auto.join("\n");
+      const intacta = auto && (f.estrategia || "") === auto[0];
       return !(intacta && !usadas.has((f.dificultad || "").trim()));
     });
     const filas = conEstrategiasDeLasDificultades(detalles, base) ?? base;

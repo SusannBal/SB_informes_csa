@@ -54,6 +54,13 @@ export default function App() {
     setArchivos([]);
   };
 
+  // Cambia de informe sin perder el trimestre ni los PDF ya cargados.
+  const cambiarDeInforme = (id) => {
+    setInforme(id);
+    setPaso(0);
+    if (!INFORMES[id].varios) setArchivos(previos => previos.slice(0, 1));
+  };
+
   const avanzar = () => setPaso(p => Math.min(p + 1, config.pasos.length - 1));
   const retroceder = () => setPaso(p => Math.max(p - 1, 0));
 
@@ -77,7 +84,21 @@ export default function App() {
               <button className="btn-back" onClick={paso === 0 ? volverAlMenu : retroceder}>
                 ← {paso === 0 ? "Volver al menú" : "Atrás"}
               </button>
+              {paso > 0 && (
+                <button className="btn-back" onClick={volverAlMenu}>⌂ Inicio</button>
+              )}
               <span className="nombre-informe">{config.titulo}</span>
+              <select
+                className="cambiar-informe"
+                value=""
+                aria-label="Ir a otro informe"
+                onChange={e => { if (e.target.value) cambiarDeInforme(e.target.value); }}
+              >
+                <option value="">Ir a otro informe…</option>
+                {Object.entries(INFORMES)
+                  .filter(([id]) => id !== informe)
+                  .map(([id, inf]) => <option key={id} value={id}>{inf.titulo}</option>)}
+              </select>
             </div>
 
             <ol className="pasos-indicador">

@@ -189,6 +189,7 @@ th {
 }
 
 .nombre-informe { color: var(--text-secondary); font-size: 0.95rem; }
+.cambiar-informe { margin-left: auto; max-width: 16rem; }
 
 /* pasos como lista numerada */
 .pasos-indicador { list-style: none; padding: 0; }
