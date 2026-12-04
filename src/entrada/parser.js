@@ -111,9 +111,20 @@ function localizarFilasDeEstudiante(filas, minCeldas) {
 
 /** Índice donde arranca la corrida final de celdas numéricas. */
 function inicioDeNumeros(celdas) {
-  let k = celdas.length;
+  // Algunos centralizadores cierran la fila con una palabra (PROMOVIDO,
+  // REPROBADO...) después del último número: se ignora al buscar la corrida.
+  let fin = celdas.length;
+  while (fin > 1 && !RE_NUM.test(celdas[fin - 1].texto)) fin--;
+  let k = fin;
   while (k > 1 && RE_NUM.test(celdas[k - 1].texto)) k--;
   return k;
+}
+
+/** Celdas numéricas de la fila, sin la palabra final ni el nombre. */
+function celdasNumericas(celdas) {
+  let fin = celdas.length;
+  while (fin > 1 && !RE_NUM.test(celdas[fin - 1].texto)) fin--;
+  return celdas.slice(inicioDeNumeros(celdas), fin);
 }
 
 function nombreDeFila(filas, indice, celdas, fila, columnas) {
@@ -220,7 +231,7 @@ export function analizarCentralizador(filas, opciones = {}) {
   for (const est of filasEst) {
     const celdas = columnas
       ? celdasPorColumnas(est.fila.chars, columnas)
-      : est.celdas.slice(inicioDeNumeros(est.celdas));
+      : celdasNumericas(est.celdas);
     const valores = celdas.map(c => aNumero(c.texto));
     const valor = i => (i < valores.length ? valores[i] : null);
     const nombre = nombreDeFila(filas, est.i, est.celdas, est.fila, columnas);
