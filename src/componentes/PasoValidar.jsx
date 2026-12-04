@@ -1,20 +1,15 @@
 import { useMemo } from "react";
 import { validar } from "../dominio/validar";
 import { resumenDelCurso } from "../dominio/reglas";
-import { compararCursos } from "../dominio/areas";
 
 /**
  * Paso 3: los errores bloquean, las advertencias sólo avisan.
  * Sin esto el sistema produciría informes que parecen bien y están mal.
  */
 export default function PasoValidar({ cursos, trimestre, avanzar, retroceder }) {
-  const cursosOrdenados = useMemo(
-    () => [...cursos].sort((a, b) => compararCursos(a.curso, b.curso)),
-    [cursos]
-  );
   const resultados = useMemo(
-    () => cursosOrdenados.map(c => ({ curso: c, ...validar(c, trimestre) })),
-    [cursosOrdenados, trimestre]
+    () => cursos.map(c => ({ curso: c, ...validar(c, trimestre) })),
+    [cursos, trimestre]
   );
 
   const errores = resultados.flatMap(r => r.errores.map(t => `${r.curso.curso}: ${t}`));
@@ -29,7 +24,7 @@ export default function PasoValidar({ cursos, trimestre, avanzar, retroceder }) 
           <tr><th>Curso</th><th>Estudiantes</th><th>Aprobados</th><th>Reprobados</th><th>Sin notas</th></tr>
         </thead>
         <tbody>
-          {cursosOrdenados.map(c => {
+          {cursos.map(c => {
             const r = resumenDelCurso(c.estudiantes, trimestre);
             return (
               <tr key={c.curso}>
